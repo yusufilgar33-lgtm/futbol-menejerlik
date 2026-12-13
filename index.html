@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOTSIM PRO — Futbol Menajerlik & Maç Simülasyonu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: #f4f6f8;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const STORAGE_KEY = "fotsim_pro_index_html_v1";
+
+    const TEAMS = [
+      { id: "anka", name: "Anka SK", short: "ANK", primary: "#16a34a", secondary: "#dcfce7", ovr: 82 },
+      { id: "kuzey", name: "Kuzey Yıldızı", short: "KUZ", primary: "#0284c7", secondary: "#e0f2fe", ovr: 84 },
+      { id: "bogazici", name: "Boğaziçi FK", short: "BOĞ", primary: "#0f766e", secondary: "#ccfbf1", ovr: 81 },
+      { id: "liman", name: "Liman SK", short: "LİM", primary: "#2563eb", secondary: "#dbeafe", ovr: 79 },
+      { id: "vadi", name: "Vadispor", short: "VAD", primary: "#65a30d", secondary: "#ecfccb", ovr: 80 },
+      { id: "kraliyet", name: "Kraliyet", short: "KRA", primary: "#7c3aed", secondary: "#ede9fe", ovr: 85 },
+      { id: "kartal", name: "Kartal SK", short: "KRT", primary: "#334155", secondary: "#e2e8f0", ovr: 83 },
+      { id: "ejder", name: "Ejderler", short: "EJD", primary: "#dc2626", secondary: "#fee2e2", ovr: 84 }
+    ];
+
+    const SPONSORS = [
+      { id: "anka-tek", name: "Anka Teknoloji", bonus: 6, tag: "Teknoloji Partneri" },
+      { id: "kizil-ejder", name: "Kızıl Ejder Havayolları", bonus: 9, tag: "Resmi Uçuş Sponsoru" },
+      { id: "vadi-enerji", name: "Vadi Enerji", bonus: 7, tag: "Sürdürülebilirlik Ortağı" }
+    ];
+
+    const FORMATIONS = {
+      "4-3-3": ["KL", "DEF", "DEF", "DEF", "DEF", "ORT", "ORT", "ORT", "FOR", "FOR", "FOR"],
+      "4-2-3-1": ["KL", "DEF", "DEF", "DEF", "DEF", "ORT", "ORT", "ORT", "ORT", "FOR", "FOR"],
+      "3-5-2": ["KL", "DEF", "DEF", "DEF", "ORT", "ORT", "ORT", "ORT", "ORT", "FOR", "FOR"]
+    };
+
+    const EXTRA_FOREIGN_STARS = [
+      "Mateo Silva", "Julian Storm", "Alessandro Rossi", "Lukas Weber", "Hugo Laurent",
+      "Viktor Krum", "Noah Sterling", "Rafael Mendes", "Henrik Lindqvist", "Tomasz Nowak",
+      "Gael Moreau", "Sander Vermeulen", "Dario Conti", "Bastian Keller", "Oscar Alvarez",
+      "Kasper Holm", "Cesar Rojas", "Rami Haddad", "Kieran Gallagher", "Andre Costa"
+    ];
+
+    const BASE_NAMES = [
+      "Kaan Demirci", "Thiago Rocha", "Enzo Valdes", "Lukas Weber", "Hugo Laurent",
+      "Kai Sterling", "Emre Yılmazer", "Matteo Conti", "Sarp Aydın", "Diego Morales",
+      "Arda Keskin", "Liam Vance", "Mert Karahan", "Lucas Benitez", "Jonas Lind",
+      "Denis Kovac", "Efe Çelik", "Bruno Ferreira", "Samir Benali", "Toby Foster",
+      "Berkay Özkan", "Nico Pellegrini", "Piotr Zielinski", "Yusuf Aksoy", "Gael Dupont",
+      "Cemil Kaya", "Rafael Duarte", "Ozan Şahin", "Martin Novak", "Kaya Tunç",
+      "Gabriel Santos", "Alperen Kurt", "Federico Ricci", "Luka Horvat", "Barış Arslan",
+      "Rodrigo Silva", "Eren Güneş", "Benoit Girard", "Kerem Bozkurt", "Pavel Dvorak",
+      "Taha Yıldız", "Matias Gomez", "Deniz Koç", "Milan Jovanovic", "Umut Kara",
+      "Arthur Lima", "Caner Polat", "Dominik Kral", "Yiğit Bulut", "Ivan Petrov",
+      "Onur Demir", "Vitor Alves", "Burak Yalçın", "Stefan Popescu", "Selim Aydın",
+      "Andre Pereira", "Hakan Erdem", "Filip Kolar", "Tarık Özdemir", "Felipe Costa",
+      "Doruk Kaplan", "Jakub Kowalski", "Furkan Akın", "Leandro Souza", "Koray Yavuz",
+      "Marco Bellini", "Semih Korkmaz", "Tomasz Mazur", "Sinan Çetin", "Caio Oliveira",
+      "Atakan Gül", "Radek Vesely", "Mete Taş", "Gustavo Martins", "Tolga Sönmez",
+      "Lorenzo Esposito", "Halil Öz", "Marek Prochazka", "Bora Öztürk", "Daniel Vieira",
+      "Ege Tekin", "Jan Svoboda", "Rüzgar Acar", "Pedro Almeida", "Cenk Uslu",
+      "Davide Marchetti", "Kubilay Varol", "Mikkel Jensen", "Erhan Kılıç", "Tiago Gomes"
+    ];
+
+    function generatePlayers() {
+      const allNames = [...BASE_NAMES, ...EXTRA_FOREIGN_STARS];
+      const posList = ["KL", "DEF", "ORT", "FOR"];
+      return allNames.map((name, idx) => {
+        const pos = posList[idx % posList.length];
+        const ovr = 74 + ((idx * 3 + 5) % 18);
+        const age = 18 + ((idx * 2) % 15);
+        const price = Math.max(4, Math.round((ovr - 68) * 3.2 + (age <= 22 ? 6 : 0)));
+        return {
+          id: `p-${idx + 1}`,
+          name,
+          pos,
+          ovr,
+          age,
+          price,
+          fitness: 95 + (idx % 6),
+          suspension: 0,
+          injured: false,
+          goals: 0,
+          assists: 0,
+          specialStyle: null
+        };
+      });
+    }
+
+    function buildSquadForTeam(teamObj, pool, offset) {
+      const byPos = {
+        KL: pool.filter(p => p.pos === "KL"),
+        DEF: pool.filter(p => p.pos === "DEF"),
+        ORT: pool.filter(p => p.pos === "ORT"),
+        FOR: pool.filter(p => p.pos === "FOR")
+      };
+      const pick = (arr, i) => {
+        const src = arr[(offset + i) % arr.length];
+        const delta = (teamObj.ovr - 82) + ((i % 3) - 1);
+        return {
+          ...src,
+          id: `${teamObj.id}-pl-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          ovr: Math.min(92, Math.max(70, src.ovr + delta)),
+          fitness: 100,
+          suspension: 0,
+          injured: false,
+          goals: 0,
+          assists: 0
+        };
+      };
+      return [
+        pick(byPos.KL, 0),
+        pick(byPos.DEF, 1), pick(byPos.DEF, 2), pick(byPos.DEF, 3), pick(byPos.DEF, 4),
+        pick(byPos.ORT, 5), pick(byPos.ORT, 6), pick(byPos.ORT, 7),
+        pick(byPos.FOR, 8), pick(byPos.FOR, 9), pick(byPos.FOR, 10),
+        pick(byPos.KL, 11), pick(byPos.DEF, 12), pick(byPos.ORT, 13), pick(byPos.FOR, 14)
+      ];
+    }
+
+    function initLeagueTable() {
+      return TEAMS.map(t => ({
+        teamId: t.id,
+        name: t.name,
+        short: t.short,
+        ovr: t.ovr,
+        played: 0,
+        won: 0,
+        drawn: 0,
+        lost: 0,
+        gf: 0,
+        ga: 0,
+        pts: 0
+      }));
+    }
+
+    function App() {
+      const initialPool = useMemo(() => generatePlayers(), []);
+
+      const [state, setState] = useState(() => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return {
+          started: false,
+          managerName: "",
+          teamId: "anka",
+          budget: 65,
+          formation: "4-3-3",
+          squad: [],
+          market: initialPool.slice(0, 36),
+          shopItems: [
+            { id: "sh-1", title: "Kondisyon & Tedavi Paketi", desc: "Tüm kadroyu %100 kondisyona taşır, sakat/cezalıları iyileştirir.", price: 8, kind: "heal" },
+            { id: "sh-2", title: "Taktiksel Antrenman Kampı", desc: "İlk 11 oyuncularına +1 OVR kalıcı gelişim kazandırır.", price: 18, kind: "train" }
+          ],
+          sponsorId: "anka-tek",
+          league: initLeagueTable(),
+          week: 1,
+          cupRound: "Çeyrek Final",
+          trophies: [],
+          topScorers: [],
+          totw: initialPool.slice(0, 11).map((p, idx) => ({
+            ...p,
+            rating: (7.6 + ((idx * 3) % 18) * 0.1).toFixed(1)
+          })),
+          isAdmin: false,
+          announcement: "FOTSIM PRO Sezonu başladı! Yeni yabancı yıldızlar pazarda.",
+          latestUpdate: {
+            title: "v3.0: Yabancı Yıldızlar & Haftanın 11'i",
+            body: "20 yeni yabancı kurgusal yıldız, Haftanın Altın 11'i, Kulüp Sponsorlukları ve Ilgar Admin araçları eklendi."
+          },
+          highScoringMode: false,
+          friendCode: `#FOT-${Math.floor(1000 + Math.random() * 8999)}`,
+          friends: [
+            { code: "#FOT-2048", name: "Kerem Y.", teamName: "Kraliyet", ovr: 86 }
+          ],
+          chat: [
+            { id: "c-1", sender: "Kerem Y.", team: "Kraliyet", isAdmin: false, text: "Transfer pazarında hızlı forvet kalmış mı?" },
+            { id: "c-2", sender: "Selin A.", team: "Kuzey Yıldızı", isAdmin: false, text: "Haftaya derbide görüşürüz, kadrom hazır!" }
+          ]
+        };
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }, [state]);
+
+      const [setupName, setSetupName] = useState(state.managerName || "");
+      const [setupTeamId, setSetupTeamId] = useState(state.teamId || "anka");
+      const [activeTab, setActiveTab] = useState("matches");
+      const [marketSubTab, setMarketSubTab] = useState("market");
+      const [socialSubTab, setSocialSubTab] = useState("chat");
+      const [showTotw, setShowTotw] = useState(false);
+      const [showUpdateModal, setShowUpdateModal] = useState(false);
+      const [pvpNotice, setPvpNotice] = useState("");
+      const [toast, setToast] = useState("");
+
+      // Arama & filtreler
+      const [searchQuery, setSearchQuery] = useState("");
+      const [posFilter, setPosFilter] = useState("ALL");
+      const [sortBy, setSortBy] = useState("ovr");
+
+      // Canlı maç durumu
+      const [liveMatch, setLiveMatch] = useState(null);
+      const [matchSpeed, setMatchSpeed] = useState(1);
+      const [matchPaused, setMatchPaused] = useState(false);
+
+      // Admin & Sosyal formları
+      const [adminPassInput, setAdminPassInput] = useState("");
+      const [newAnnouncement, setNewAnnouncement] = useState(state.announcement);
+      const [updTitle, setUpdTitle] = useState("");
+      const [updBody, setUpdBody] = useState("");
+      const [customCard, setCustomCard] = useState({
+        name: "",
+        pos: "FOR",
+        ovr: 96,
+        price: 45,
+        dest: "market",
+        style: "gold"
+      });
+      const [chatInput, setChatInput] = useState("");
+      const [friendInput, setFriendInput] = useState("");
+      const [inspectedFriend, setInspectedFriend] = useState(null);
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(""), 2600);
+      };
+
+      const userTeam = useMemo(
+        () => TEAMS.find(t => t.id === state.teamId) || TEAMS[0],
+        [state.teamId]
+      );
+
+      const activeSponsor = useMemo(
+        () => SPONSORS.find(s => s.id === state.sponsorId) || SPONSORS[0],
+        [state.sponsorId]
+      );
+
+      const startingXI = useMemo(() => state.squad.slice(0, 11), [state.squad]);
+      const benchXI = useMemo(() => state.squad.slice(11), [state.squad]);
+
+      const teamOvr = useMemo(() => {
+        if (startingXI.length === 0) return userTeam.ovr;
+        const sum = startingXI.reduce((acc, p) => acc + p.ovr, 0);
+        return Math.round(sum / startingXI.length);
+      }, [startingXI, userTeam.ovr]);
+
+      const handleStartCareer = (e) => {
+        e.preventDefault();
+        const cleanName = setupName.trim() || "Menajer";
+        const chosenTeam = TEAMS.find(t => t.id === setupTeamId) || TEAMS[0];
+        const teamIdx = TEAMS.findIndex(t => t.id === chosenTeam.id);
+        const squad = buildSquadForTeam(chosenTeam, initialPool, teamIdx * 5);
+
+        setState(prev => ({
+          ...prev,
+          started: true,
+          managerName: cleanName,
+          teamId: chosenTeam.id,
+          squad,
+          budget: 65,
+          league: initLeagueTable(),
+          week: 1
+        }));
+        showToast(`${chosenTeam.name} ile kariyerin başladı!`);
+      };
+
+      const handleFormationChange = (nextForm) => {
+        const slots = FORMATIONS[nextForm];
+        const nextSquad = state.squad.map((pl, idx) => {
+          if (idx < 11) {
+            return { ...pl, pos: slots[idx] || pl.pos };
+          }
+          return pl;
+        });
+        setState(prev => ({ ...prev, formation: nextForm, squad: nextSquad }));
+      };
+
+      const swapWithBench = (starterIdx, benchIdx) => {
+        const realBenchIdx = 11 + benchIdx;
+        const copy = [...state.squad];
+        const a = copy[starterIdx];
+        const b = copy[realBenchIdx];
+        if (!a || !b) return;
+        copy[starterIdx] = { ...b, pos: a.pos };
+        copy[realBenchIdx] = { ...a, pos: b.pos };
+        setState(prev => ({ ...prev, squad: copy }));
+        showToast(`${b.name} ilk 11'e girdi.`);
+      };
+
+      const startLiveMatch = (mode, customOpponent = null) => {
+        if (mode === "pvp") {
+          setPvpNotice("Şu an aktif gerçek oyuncu yok");
+          return;
+        }
+        setPvpNotice("");
+        const opponents = TEAMS.filter(t => t.id !== userTeam.id);
+        const opp = customOpponent || opponents[(state.week - 1) % opponents.length];
+        setLiveMatch({
+          mode,
+          minute: 1,
+          homeName: userTeam.name,
+          awayName: opp.name,
+          homeOvr: state.isAdmin ? 99 : teamOvr,
+          awayOvr: opp.ovr,
+          homeGoals: 0,
+          awayGoals: 0,
+          possessionHome: 52,
+          shotsHome: 0,
+          shotsAway: 0,
+          onTargetHome: 0,
+          onTargetAway: 0,
+          events: [`1' Maç ${userTeam.name} ile ${opp.name} arasında başladı!`],
+          finished: false,
+          rewardClaimed: false
+        });
+        setMatchPaused(false);
+        setMatchSpeed(2);
+      };
+
+      useEffect(() => {
+        if (!liveMatch || liveMatch.finished || matchPaused) return;
+        const intervalMs = matchSpeed === 4 ? 120 : matchSpeed === 2 ? 260 : 520;
+
+        const timer = setInterval(() => {
+          setLiveMatch(prev => {
+            if (!prev || prev.finished) return prev;
+            const nextMin = prev.minute + 1;
+            const goalBoost = state.highScoringMode ? 1.85 : 1;
+            const diff = (prev.homeOvr - prev.awayOvr) * 0.004;
+
+            let homeGoals = prev.homeGoals;
+            let awayGoals = prev.awayGoals;
+            let shotsHome = prev.shotsHome;
+            let shotsAway = prev.shotsAway;
+            let onTargetHome = prev.onTargetHome;
+            let onTargetAway = prev.onTargetAway;
+            const events = [...prev.events];
+
+            if (Math.random() < 0.22) {
+              shotsHome += 1;
+              if (Math.random() < 0.45) onTargetHome += 1;
+            }
+            if (Math.random() < 0.19) {
+              shotsAway += 1;
+              if (Math.random() < 0.42) onTargetAway += 1;
+            }
+
+            if (Math.random() < (0.042 + diff) * goalBoost) {
+              homeGoals += 1;
+              shotsHome += 1;
+              onTargetHome += 1;
+              const scorers = startingXI.filter(p => p.pos === "FOR" || p.pos === "ORT");
+              const scorer = scorers[Math.floor(Math.random() * scorers.length)] || startingXI[0];
+              events.unshift(`${nextMin}' GOOOL! ${prev.homeName} adına ${scorer ? scorer.name : "Yıldız Oyuncu"} ağları sarsıyor!`);
+            } else if (Math.random() < (0.036 - diff * 0.5) * goalBoost) {
+              awayGoals += 1;
+              shotsAway += 1;
+              onTargetAway += 1;
+              events.unshift(`${nextMin}' Gol! ${prev.awayName} skoru değiştiriyor.`);
+            } else if (nextMin === 45) {
+              events.unshift(`45' İlk yarı sona erdi. Skor: ${prev.homeName} ${homeGoals} - ${awayGoals} ${prev.awayName}`);
+            } else if (nextMin % 18 === 0) {
+              const commentary = [
+                `${nextMin}' Orta sahada sert mücadele, tribünler ayakta!`,
+                `${nextMin}' Kanattan gelişen atakta tehlikeli ortayı savunma uzaklaştırdı.`,
+                `${nextMin}' Kaleci zamanında çıktı ve topu kontrol etti.`
+              ];
+              events.unshift(commentary[nextMin % commentary.length]);
+            }
+
+            const possDelta = Math.floor(Math.random() * 5) - 2;
+            const possessionHome = Math.min(72, Math.max(28, prev.possessionHome + possDelta));
+
+            if (nextMin >= 90) {
+              events.unshift(`90' Hakem son düdüğü çaldı! ${prev.homeName} ${homeGoals} - ${awayGoals} ${prev.awayName}`);
+              return {
+                ...prev,
+                minute: 90,
+                homeGoals,
+                awayGoals,
+                possessionHome,
+                shotsHome,
+                shotsAway,
+                onTargetHome,
+                onTargetAway,
+                events,
+                finished: true
+              };
+            }
+
+            return {
+              ...prev,
+              minute: nextMin,
+              homeGoals,
+              awayGoals,
+              possessionHome,
+              shotsHome,
+              shotsAway,
+              onTargetHome,
+              onTargetAway,
+              events
+            };
+          });
+        }, intervalMs);
+
+        return () => clearInterval(timer);
+      }, [liveMatch, matchPaused, matchSpeed, state.highScoringMode, startingXI]);
+
+      const finalizeLiveMatch = () => {
+        if (!liveMatch || liveMatch.rewardClaimed) return;
+        const { mode, homeGoals, awayGoals, awayName } = liveMatch;
+        const won = homeGoals > awayGoals;
+        const draw = homeGoals === awayGoals;
+        const sponsorBonus = activeSponsor.bonus;
+        const matchPrize = won ? 12 + sponsorBonus : draw ? 5 + sponsorBonus : 2 + sponsorBonus;
+
+        const goalScorer = startingXI.find(p => p.pos === "FOR") || startingXI[0];
+
+        setState(prev => {
+          const updatedLeague = prev.league.map(row => {
+            if (mode !== "league") return row;
+            if (row.teamId === userTeam.id) {
+              return {
+                ...row,
+                played: row.played + 1,
+                won: row.won + (won ? 1 : 0),
+                drawn: row.drawn + (draw ? 1 : 0),
+                lost: row.lost + (!won && !draw ? 1 : 0),
+                gf: row.gf + homeGoals,
+                ga: row.ga + awayGoals,
+                pts: row.pts + (won ? 3 : draw ? 1 : 0)
+              };
+            }
+            if (row.name === awayName) {
+              return {
+                ...row,
+                played: row.played + 1,
+                won: row.won + (!won && !draw ? 1 : 0),
+                drawn: row.drawn + (draw ? 1 : 0),
+                lost: row.lost + (won ? 1 : 0),
+                gf: row.gf + awayGoals,
+                ga: row.ga + homeGoals,
+                pts: row.pts + (!won && !draw ? 3 : draw ? 1 : 0)
+              };
+            }
+            const simH = Math.floor(Math.random() * 3);
+            const simA = Math.floor(Math.random() * 3);
+            return {
+              ...row,
